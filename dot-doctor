@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# dot-doctor: Zero-dependency Linux & Hyprland dotfiles health checker
+
+FIX=0
+if [[ "${1:-}" == "--fix" ]]; then
+  FIX=1
+fi
+
+echo "=== dot-doctor: System & Dotfiles Health Check ==="
+
+echo -e "\n[1] Checking broken symlinks in ~/.config ..."
+broken_links=$(find -L "${HOME}/.config" -maxdepth 3 -type l 2>/dev/null || true)
+if [[ -z "$broken_links" ]]; then
+  echo "  OK: No broken symlinks found."
+else
+  echo "  WARN: Broken symlinks detected:"
+  echo "$broken_links" | sed 's/^/    /'
+  if [[ "$FIX" -eq 1 ]]; then
+    echo "$broken_links" | xargs -r rm -f
+    echo "  FIXED: Removed broken symlinks."
+  else
+    echo "  Tip: Run 'dot-doctor --fix' to remove them."
+  fi
+fi
+
+echo -e "\n[2] Checking core Wayland/Hyprland tools ..."
+for cmd in hyprland hyprctl waybar grim slurp wl-copy mpvpaper; do
+  if command -v "$cmd" >/dev/null 2>&1; then
+    echo "  OK: $cmd"
+  else
+    echo "  MISSING: $cmd"
+  fi
+done
+
+echo -e "\n[3] Checking Wayland environment variables ..."
+for var in WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; do
+  val="${!var:-}"
+  if [[ -n "$val" ]]; then
+    echo "  OK: $var=$val"
+  else
+    echo "  WARN: $var is not set"
+  fi
+done
+
+echo -e "\nDone."
